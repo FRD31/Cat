@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Catálogo Digital</title>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+    margin:0;
+    font-family:Arial,sans-serif;
+    background:#f2f2f2;
+}
+
+/* HEADER */
+header{
+    background:#111;
+    color:white;
+    padding:15px;
+    text-align:center;
+    position:relative;
+}
+
+/* BOTÓN ADMIN */
+#menuBtn{
+    position:absolute;
+    right:15px;
+    top:15px;
+    font-size:22px;
+    display:none;
+    cursor:pointer;
+}
+
+/* MENÚ CLIENTE */
+#menuCliente{
+    display:flex;
+    background:#222;
+}
+
+#menuCliente button{
+    flex:1;
+    padding:15px;
+    border:none;
+    background:#222;
+    color:white;
+    font-size:16px;
+}
+
+/* MENÚ ADMIN */
+#menuAdmin{
+    display:none;
+    background:#222;
+}
+
+#menuAdmin button{
+    width:100%;
+    padding:15px;
+    border:none;
+    background:#222;
+    color:white;
+    font-size:16px;
+}
+
+/* SECCIONES */
+.section{
+    display:none;
+    padding:15px;
+}
+
+#catalogo{display:block}
+
+/* PRODUCTOS */
+.producto{
+    background:white;
+    padding:15px;
+    border-radius:10px;
+    margin-bottom:15px;
+}
+
+.producto img{
+    width:100%;
+    border-radius:8px;
+    margin-bottom:10px;
+}
+
+.producto b{color:red}
+
+input,textarea,button{
+    width:100%;
+    padding:10px;
+    margin-top:8px;
+    font-size:16px;
+}
+
+textarea{resize:none}
+
+.adminBtns button{margin-top:5px}
+
+/* REDES */
+.redes a{
+    display:inline-block;
+    margin:5px;
+    padding:10px 15px;
+    background:#111;
+    color:white;
+    text-decoration:none;
+    border-radius:8px;
+    font-size:14px;
+}
+
+/* FOOTER */
+footer{
+    text-align:center;
+    padding:15px;
+    font-size:12px;
+    color:#777;
+    user-select:none;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>Catálogo de Productos</h2>
+<div id="menuBtn" onclick="toggleMenu()">☰</div>
+</header>
+
+<!-- MENÚ CLIENTE -->
+<div id="menuCliente">
+<button onclick="mostrar('catalogo')">📦 Catálogo</button>
+<button onclick="mostrar('entregas')">🚚 Entregas</button>
+</div>
+
+<!-- MENÚ ADMIN -->
+<div id="menuAdmin">
+<button onclick="mostrar('catalogo')">📦 Catálogo</button>
+<button onclick="mostrar('entregas')">🚚 Entregas</button>
+<button onclick="mostrar('admin')">⚙️ Panel Admin</button>
+<button onclick="logout()">🚪 Cerrar sesión</button>
+</div>
+
+<div id="catalogo" class="section">
+<input id="buscador" placeholder="🔍 Buscar producto..." oninput="render()">
+<div id="lista"></div>
+</div>
+
+<div id="entregas" class="section">
+<h3>Información de Entregas</h3>
+<p id="infoVenta"></p>
+<div class="redes" id="redes"></div>
+</div>
+
+<div id="admin" class="section">
+<h3>Panel Administrativo</h3>
+
+<input id="nombre" placeholder="Nombre del producto">
+<input id="precio" placeholder="Precio">
+<textarea id="descripcion" placeholder="Descripción del producto"></textarea>
+<input id="imagen" placeholder="URL de la imagen">
+<button onclick="guardarProducto()">Guardar producto</button>
+
+<hr>
+
+<h4>Datos del vendedor</h4>
+<textarea id="zona" placeholder="Zona de entregas"></textarea>
+<textarea id="horarios" placeholder="Horarios"></textarea>
+
+<input id="whatsapp" placeholder="Link WhatsApp">
+<input id="facebook" placeholder="Link Facebook">
+<input id="instagram" placeholder="Link Instagram">
+<input id="tiktok" placeholder="Link TikTok">
+
+<button onclick="guardarInfo()">Guardar información</button>
+</div>
+
+<footer id="loginZona">
+© Catálogo Digital
+</footer>
+
+<script>
+let admin=false;
+let editIndex=null;
+let holdTimer;
+
+let productos=JSON.parse(localStorage.getItem("productos"))||[];
+let info=JSON.parse(localStorage.getItem("info"))||{};
+
+function guardarStorage(){
+    localStorage.setItem("productos",JSON.stringify(productos));
+    localStorage.setItem("info",JSON.stringify(info));
+}
+
+function render(){
+    const lista=document.getElementById("lista");
+    const busqueda=document.getElementById("buscador").value.toLowerCase();
+    lista.innerHTML="";
+
+    productos
+    .filter(p=>p.nombre.toLowerCase().includes(busqueda))
+    .forEach((p,i)=>{
+        lista.innerHTML+=`
+        <div class="producto">
+        ${p.imagen?`<img src="${p.imagen}">`:""}
+        <strong>${p.nombre}</strong><br>
+        ${p.precio}<br>
+        <small>${p.descripcion||""}</small><br>
+        ${p.agotado?"<b>AGOTADO</b>":""}
+        ${admin?`
+        <div class="adminBtns">
+        <button onclick="editar(${i})">✏️ Editar</button>
+        <button onclick="borrar(${i})">🗑️ Borrar</button>
+        <button onclick="toggleAgotado(${i})">Agotado</button>
+        </div>`:""}
+        </div>`;
+    });
+
+    infoVenta.innerHTML=
+        `<b>Zona:</b> ${info.zona||""}<br><b>Horarios:</b> ${info.horarios||""}`;
+
+    redes.innerHTML="";
+    ["whatsapp","facebook","instagram","tiktok"].forEach(r=>{
+        if(info[r]) redes.innerHTML+=`<a href="${info[r]}" target="_blank">${r}</a>`;
+    });
+}
+
+function guardarProducto(){
+    if(!nombre.value||!precio.value)return;
+
+    const data={
+        nombre:nombre.value,
+        precio:precio.value,
+        descripcion:descripcion.value,
+        imagen:imagen.value,
+        agotado:false
+    };
+
+    editIndex===null?productos.push(data):productos[editIndex]={...productos[editIndex],...data};
+    editIndex=null;
+    guardarStorage();
+    limpiarForm();
+    render();
+}
+
+function editar(i){
+    const p=productos[i];
+    nombre.value=p.nombre;
+    precio.value=p.precio;
+    descripcion.value=p.descripcion||"";
+    imagen.value=p.imagen||"";
+    editIndex=i;
+    mostrar("admin");
+}
+
+function borrar(i){
+    if(confirm("¿Eliminar producto?")){
+        productos.splice(i,1);
+        guardarStorage();
+        render();
+    }
+}
+
+function toggleAgotado(i){
+    productos[i].agotado=!productos[i].agotado;
+    guardarStorage();
+    render();
+}
+
+function limpiarForm(){
+    nombre.value=precio.value=descripcion.value=imagen.value="";
+}
+
+function guardarInfo(){
+    info={
+        zona:zona.value,
+        horarios:horarios.value,
+        whatsapp:whatsapp.value,
+        facebook:facebook.value,
+        instagram:instagram.value,
+        tiktok:tiktok.value
+    };
+    guardarStorage();
+    render();
+}
+
+function mostrar(id){
+    document.querySelectorAll(".section").forEach(s=>s.style.display="none");
+    document.getElementById(id).style.display="block";
+    menuAdmin.style.display="none";
+}
+
+function toggleMenu(){
+    menuAdmin.style.display=menuAdmin.style.display==="block"?"none":"block";
+}
+
+function logout(){
+    admin=false;
+    menuBtn.style.display="none";
+    menuAdmin.style.display="none";
+    menuCliente.style.display="flex";
+    mostrar("catalogo");
+    render();
+}
+
+loginZona.addEventListener("touchstart",()=>{
+    holdTimer=setTimeout(()=>{
+        const pass=prompt("Contraseña admin:");
+        if(pass==="1234"){
+            admin=true;
+            menuBtn.style.display="block";
+            menuCliente.style.display="none";
+            mostrar("admin");
+            render();
+        }
+    },3000);
+});
+loginZona.addEventListener("touchend",()=>clearTimeout(holdTimer));
+
+render();
+</script>
+
+</body>
+</html>
